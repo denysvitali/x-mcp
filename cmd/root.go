@@ -120,8 +120,7 @@ func run(cmd *cobra.Command, _ []string) error {
 }
 
 func serveHTTP(ctx context.Context, addr string, server *mcp.Server) error {
-	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
-	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: newHTTPHandler(server), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -133,4 +132,15 @@ func serveHTTP(ctx context.Context, addr string, server *mcp.Server) error {
 		return err
 	}
 	return nil
+}
+
+// newHTTPHandler serves MCP at / and a liveness probe at /healthz.
+func newHTTPHandler(server *mcp.Server) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil))
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	return mux
 }

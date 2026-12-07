@@ -50,6 +50,8 @@ log-level: info
 http: ""                              # e.g. ":8080" to serve Streamable HTTP instead of stdio
 ```
 
+In HTTP mode, `/healthz` returns `200 ok` for probes.
+
 e.g. `X_MCP_BASE_URL=https://my-fx.example.com x-mcp`
 
 ## Dev
