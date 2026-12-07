@@ -37,5 +37,4 @@ func btoa(b bool) string {
 	return ""
 }
 
-
 func ptr[T any](v T) *T { return &v }

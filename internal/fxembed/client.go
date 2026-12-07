@@ -67,7 +67,7 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values) (map[st
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	log.WithFields(log.Fields{"url": u.String(), "status": resp.StatusCode, "took": time.Since(start)}).Debug("fxembed request")
 
 	// 204: nothing new (e.g. `since` with no newer posts).
