@@ -23,11 +23,21 @@ Responses are the FxEmbed JSON with noisy fields (`raw_text`, nulls, …) stripp
 go install github.com/denysvitali/x-mcp@latest
 ```
 
+Or via Docker (`linux/amd64`, `linux/arm64`):
+
+```sh
+docker run -i --rm ghcr.io/denysvitali/x-mcp:edge
+```
+
 Claude Code:
 
 ```sh
 claude mcp add x -- x-mcp
+# or
+claude mcp add x -- docker run -i --rm ghcr.io/denysvitali/x-mcp:edge
 ```
+
+Tags: `edge` (main), `X.Y.Z` / `X.Y` (git tags `vX.Y.Z`), `sha-…`.
 
 ## Config
 
