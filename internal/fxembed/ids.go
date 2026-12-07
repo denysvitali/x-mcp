@@ -9,8 +9,8 @@ import (
 
 var (
 	statusIDRe  = regexp.MustCompile(`^\d{2,20}$`)
-	statusURLRe = regexp.MustCompile(`/status(?:es)?/(\d{2,20})`)
-	handleRe    = regexp.MustCompile(`^(?i:id:\d+|[A-Za-z0-9_]{1,15})$`)
+	statusURLRe = regexp.MustCompile(`/status(?:es)?/(\d{2,20})(?:[/?#]|$)`)
+	handleRe    = regexp.MustCompile(`^(?:(?i:id):\d{1,20}|[A-Za-z0-9_]{1,15})$`)
 )
 
 // StatusID accepts a numeric post ID or any x.com/twitter.com-style post URL.

@@ -53,9 +53,9 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values) (map[st
 	u := c.baseURL.JoinPath("2", path)
 	u.RawQuery = query.Encode()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), http.NoBody)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	if c.userAgent != "" {
@@ -65,27 +65,33 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values) (map[st
 	start := time.Now()
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get %s: %w", u.Redacted(), err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	log.WithFields(log.Fields{"url": u.String(), "status": resp.StatusCode, "took": time.Since(start)}).Debug("fxembed request")
+	log.WithFields(log.Fields{"url": u.Redacted(), "status": resp.StatusCode, "took": time.Since(start)}).Debug("fxembed request")
 
 	// 204: nothing new (e.g. `since` with no newer posts).
 	if resp.StatusCode == http.StatusNoContent {
 		return map[string]any{"code": 204, "results": []any{}}, nil
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+	if len(body) > maxBody {
+		return nil, fmt.Errorf("response exceeds %d bytes", maxBody)
 	}
 	var out map[string]any
 	if err := json.Unmarshal(body, &out); err != nil {
 		return nil, &APIError{Code: resp.StatusCode, Message: "non-JSON response: " + snippet(body)}
 	}
+	if out == nil {
+		return nil, &APIError{Code: resp.StatusCode, Message: "empty response"}
+	}
 
 	code := resp.StatusCode
-	if c, ok := out["code"].(float64); ok {
+	if c, ok := out["code"].(float64); ok && resp.StatusCode >= 200 && resp.StatusCode <= 299 {
 		code = int(c)
 	}
 	if code < 200 || code > 299 {
@@ -101,7 +107,7 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values) (map[st
 func snippet(b []byte) string {
 	s := strings.TrimSpace(string(b))
 	if len(s) > 200 {
-		s = s[:200] + "…"
+		s = strings.ToValidUTF8(s[:200], "") + "…"
 	}
 	return s
 }

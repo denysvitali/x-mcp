@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -50,13 +51,17 @@ func TestTools(t *testing.T) {
 		url  string
 	}{
 		{"get_post", map[string]any{"post": "https://x.com/jack/status/20", "lang": "it"}, "/2/status/20?lang=it"},
+		{"get_thread", map[string]any{"post": "20"}, "/2/thread/20"},
 		{"get_replies", map[string]any{"post": "20", "sort": "recency"}, "/2/conversation/20?ranking_mode=recency"},
+		{"list_reposters", map[string]any{"post": "https://x.com/jack/status/20", "count": 5, "cursor": "abc"}, "/2/status/20/reposts?count=5&cursor=abc"},
 		{"get_user", map[string]any{"handle": "@jack", "about": true}, "/2/profile/jack?about_account=1"},
 		{"list_user_posts", map[string]any{"handle": "jack", "kind": "media", "count": 5, "with_replies": true}, "/2/profile/jack/media?count=5"},
+		{"list_user_posts", map[string]any{"handle": "jack", "count": 2, "with_replies": true, "since": 1700000000.5}, "/2/profile/jack/statuses?count=2&since=1700000000.5&with_replies=1"},
 		{"list_user_connections", map[string]any{"handle": "jack", "direction": "following"}, "/2/profile/jack/following"},
 		{"get_trends", map[string]any{}, "/2/trends"},
 	}
 	for _, c := range cases {
+		gotURL = ""
 		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: c.tool, Arguments: c.args})
 		if err != nil || res.IsError {
 			t.Errorf("%s: %v %+v", c.tool, err, res)
@@ -65,13 +70,28 @@ func TestTools(t *testing.T) {
 		if gotURL != c.url {
 			t.Errorf("%s: url %q, want %q", c.tool, gotURL, c.url)
 		}
-		if txt := res.Content[0].(*mcp.TextContent).Text; strings.Contains(txt, "raw_text") {
+		txt := res.Content[0].(*mcp.TextContent).Text
+		if !json.Valid([]byte(txt)) {
+			t.Errorf("%s: invalid JSON: %s", c.tool, txt)
+		}
+		if strings.Contains(txt, "raw_text") {
 			t.Errorf("%s: not pruned: %s", c.tool, txt)
 		}
 	}
 
-	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "list_user_connections", Arguments: map[string]any{"handle": "jack", "direction": "x"}})
-	if err != nil || !res.IsError {
-		t.Errorf("expected tool error, got %v %+v", err, res)
+	errCases := []struct {
+		tool string
+		args map[string]any
+	}{
+		{"get_post", map[string]any{"post": "not-an-id"}},
+		{"list_user_connections", map[string]any{"handle": "jack", "direction": "x"}},
+		{"list_user_connections", map[string]any{"handle": "bad handle", "direction": "following"}},
+		{"list_user_posts", map[string]any{"handle": "jack", "kind": "videos"}},
+	}
+	for _, c := range errCases {
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: c.tool, Arguments: c.args})
+		if err != nil || !res.IsError {
+			t.Errorf("%s %v: expected tool error, got %v %+v", c.tool, c.args, err, res)
+		}
 	}
 }

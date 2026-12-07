@@ -1,12 +1,15 @@
 [tools]
 go = "1.26"
-golangci-lint = "2"
+golangci-lint = "2.15"
 
 [tasks.build]
 run = "go build -o bin/x-mcp ."
 
 [tasks.test]
-run = "go test ./..."
+run = "go test -race ./..."
 
 [tasks.lint]
 run = "golangci-lint run"
+
+[tasks.fmt]
+run = "golangci-lint fmt"

@@ -11,17 +11,19 @@ import (
 
 func TestStatusID(t *testing.T) {
 	ok := map[string]string{
-		"20":                           "20",
-		"https://x.com/jack/status/20": "20",
-		"https://twitter.com/a/status/123456?s=20": "123456",
-		"fxtwitter.com/i/statuses/999":             "999",
+		"20":                            "20",
+		"https://x.com/jack/status/20":  "20",
+		"https://x.com/jack/status/20/": "20",
+		"https://twitter.com/a/status/123456?s=20":    "123456",
+		"fxtwitter.com/i/statuses/999":                "999",
+		"https://x.com/a/status/12345678901234567890": "12345678901234567890",
 	}
 	for in, want := range ok {
 		if got, err := StatusID(in); err != nil || got != want {
 			t.Errorf("StatusID(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"", "1", "abc", "https://x.com/jack"} {
+	for _, in := range []string{"", "1", "abc", "https://x.com/jack", "https://x.com/a/status/20xyz", "https://x.com/a/status/123456789012345678901"} {
 		if _, err := StatusID(in); err == nil {
 			t.Errorf("StatusID(%q) expected error", in)
 		}
@@ -41,7 +43,7 @@ func TestHandle(t *testing.T) {
 			t.Errorf("Handle(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"", "a/b", "way_too_long_handle_x", "../2/trends"} {
+	for _, in := range []string{"", "a/b", "way_too_long_handle_x", "../2/trends", "ſ", "user\u212A", "id:123456789012345678901"} {
 		if _, err := Handle(in); err == nil {
 			t.Errorf("Handle(%q) expected error", in)
 		}

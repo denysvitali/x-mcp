@@ -1,7 +1,7 @@
 package fxembed
 
-// noisyKeys are fields that bloat LLM context without adding much signal.
-// `raw_*` carry facet offsets duplicating `text`; image URLs are rarely useful.
+// noisyKeys are fields that bloat LLM context without adding much signal:
+// `raw_*` carry facet offsets duplicating `text`, and banner images are rarely useful.
 var noisyKeys = map[string]struct{}{
 	"raw_text":           {},
 	"raw_description":    {},

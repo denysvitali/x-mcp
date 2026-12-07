@@ -16,11 +16,12 @@ func q(kv ...string) url.Values {
 	return v
 }
 
-func merge(a, b url.Values) url.Values {
-	for k, vs := range b {
-		a[k] = vs
-	}
-	return a
+func pageQuery(count int, cursor string) url.Values {
+	return q("count", itoa(count), "cursor", cursor)
+}
+
+func langQuery(lang string) url.Values {
+	return q("lang", lang)
 }
 
 func itoa(n int) string {
@@ -36,5 +37,3 @@ func btoa(b bool) string {
 	}
 	return ""
 }
-
-func ptr[T any](v T) *T { return &v }

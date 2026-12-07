@@ -30,6 +30,7 @@ var rootCmd = &cobra.Command{
 	Use:           "x-mcp",
 	Short:         "MCP server for X/Twitter backed by the FxEmbed API",
 	Version:       version,
+	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	PersistentPreRunE: func(*cobra.Command, []string) error {
@@ -55,7 +56,7 @@ func init() {
 	f.String("user-agent", "x-mcp/"+version, "User-Agent sent to the API")
 	f.String("http", "", "serve Streamable HTTP on this address (e.g. :8080) instead of stdio")
 	f.String("log-level", "info", "log level (trace, debug, info, warn, error)")
-	_ = viper.BindPFlags(f)
+	cobra.CheckErr(viper.BindPFlags(f))
 }
 
 func initConfig() error {
@@ -82,7 +83,7 @@ func initConfig() error {
 	log.SetOutput(os.Stderr)
 	lvl, err := log.ParseLevel(viper.GetString("log-level"))
 	if err != nil {
-		return err
+		return fmt.Errorf("invalid log level %q: %w", viper.GetString("log-level"), err)
 	}
 	log.SetLevel(lvl)
 	if f := viper.ConfigFileUsed(); f != "" {
@@ -92,7 +93,14 @@ func initConfig() error {
 }
 
 func run(cmd *cobra.Command, _ []string) error {
-	client, err := fxembed.New(viper.GetString("base-url"), viper.GetString("user-agent"), viper.GetDuration("timeout"))
+	timeout := viper.GetDuration("timeout")
+	if timeout <= 0 {
+		return fmt.Errorf("timeout must be positive, got %s", timeout)
+	}
+	if timeout < time.Millisecond {
+		return fmt.Errorf("timeout %s looks like a bare number: use a unit such as 30s", timeout)
+	}
+	client, err := fxembed.New(viper.GetString("base-url"), viper.GetString("user-agent"), timeout)
 	if err != nil {
 		return err
 	}
@@ -116,7 +124,7 @@ func serveHTTP(ctx context.Context, addr string, server *mcp.Server) error {
 	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
 	}()
